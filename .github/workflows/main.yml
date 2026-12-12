@@ -6,15 +6,32 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
+      - name: Localizar el proyecto
+        id: dir
+        run: |
+          if [ -f package.json ]; then echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f micrm/package.json ]; then echo "dir=micrm" >> "$GITHUB_OUTPUT"
+          else echo "No encuentro package.json. Contenido de la raíz del repositorio:"; ls -la; exit 1; fi
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npx electron-builder --win nsis --publish never
+        with: { node-version: 22 }
+      - name: Instalar dependencias
+        working-directory: ${{ steps.dir.outputs.dir }}
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Pruebas
+        working-directory: ${{ steps.dir.outputs.dir }}
+        run: npm test
+      - name: Compilar
+        working-directory: ${{ steps.dir.outputs.dir }}
+        run: npm run build
+      - name: Crear instalador
+        working-directory: ${{ steps.dir.outputs.dir }}
+        run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: MiCRM-Setup
-          path: release/*.exe
+          path: ${{ steps.dir.outputs.dir }}/release/*.exe
